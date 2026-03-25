@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>增程式电动汽车结构图</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#0f172a; color:#e2e8f0; font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif; padding:30px; min-width:1400px; }
+  
+  .title { text-align:center; font-size:28px; font-weight:700; color:#f1f5f9; margin-bottom:6px; letter-spacing:2px; }
+  .subtitle { text-align:center; color:#94a3b8; font-size:14px; margin-bottom:24px; }
+  
+  .diagram { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; gap:20px; max-width:1350px; margin:0 auto; }
+  
+  .section { background:#1e293b; border-radius:12px; padding:18px; border:1px solid #334155; }
+  .section-title { font-size:16px; font-weight:700; padding:6px 14px; border-radius:6px; display:inline-block; margin-bottom:14px; }
+  
+  /* Colors */
+  .c-power .section-title { background:#dc2626; color:#fff; }
+  .c-energy .section-title { background:#2563eb; color:#fff; }
+  .c-thermal .section-title { background:#059669; color:#fff; }
+  .c-chassis .section-title { background:#d97706; color:#fff; }
+  .c-body .section-title { background:#7c3aed; color:#fff; }
+  .c-ee .section-title { background:#0891b2; color:#fff; }
+  .c-cabin .section-title { background:#e11d48; color:#fff; }
+  .c-flow .section-title { background:#475569; color:#fff; }
+  
+  .components { display:flex; flex-direction:column; gap:8px; }
+  
+  .comp { background:#0f172a; border-radius:8px; padding:10px 14px; border-left:3px solid #475569; transition:all .25s; cursor:pointer; }
+  .comp:hover, .comp.active { border-left-color:#60a5fa; background:#1e3a5f; transform:translateX(6px); box-shadow:0 0 16px rgba(96,165,250,0.15); }
+  .comp .comp-tags { max-height:0; overflow:hidden; transition:max-height .3s ease; }
+  .comp:hover .comp-tags, .comp.active .comp-tags { max-height:60px; }
+  .comp .comp-detail-full { max-height:0; overflow:hidden; transition:max-height .3s ease; color:#fbbf24; font-size:12px; line-height:1.6; margin-top:0; }
+  .comp:hover .comp-detail-full, .comp.active .comp-detail-full { max-height:120px; margin-top:6px; }
+  
+  .comp-name { font-weight:700; font-size:13.5px; color:#f1f5f9; margin-bottom:3px; }
+  .comp-sub { font-size:12px; color:#94a3b8; font-weight:600; margin-bottom:2px; }
+  .comp-detail { font-size:11.5px; color:#cbd5e1; line-height:1.5; }
+  .comp-tag { display:inline-block; font-size:10px; padding:1px 6px; border-radius:3px; margin-top:3px; margin-right:3px; background:#334155; color:#94a3b8; }
+
+  /* Flow section spans full width */
+  .c-flow { grid-column:1/-1; }
+  
+  .flow-box { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; padding:16px 0; }
+  .flow-node { background:#334155; color:#f1f5f9; padding:10px 16px; border-radius:8px; font-size:13px; font-weight:600; text-align:center; min-width:90px; }
+  .flow-arrow { color:#60a5fa; font-size:22px; font-weight:700; }
+  .flow-note { color:#64748b; font-size:11px; }
+  
+  .legend { display:flex; gap:16px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:#94a3b8; }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+  
+  /* 新增：交互提示 */
+  .interactive-hint {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px 15px;
+    font-size: 12px;
+    color: #94a3b8;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    display: none;
+  }
+  
+  /* 新增：高亮效果 */
+  .highlight {
+    animation: pulse 2s infinite;
+  }
+  
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(96, 165, 250, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0); }
+  }
+</style>
+<script>
+  // 组件点击交互
+  document.addEventListener('DOMContentLoaded', function() {
+    const comps = document.querySelectorAll('.comp');
+    let activeComp = null;
+    
+    // 点击组件切换active状态
+    comps.forEach(comp => {
+      comp.addEventListener('click', function(e) {
+        e.stopPropagation();
+        
+        // 移除其他组件的active状态
+        if (activeComp && activeComp !== this) {
+          activeComp.classList.remove('active');
+        }
+        
+        // 切换当前组件的active状态
+        this.classList.toggle('active');
+        activeComp = this.classList.contains('active') ? this : null;
+        
+        // 显示交互提示
+        showHint('点击空白处关闭详细信息');
+      });
+    });
+    
+    // 点击空白处关闭所有active状态
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.comp')) {
+        comps.forEach(comp => comp.classList.remove('active'));
+        activeComp = null;
+        hideHint();
+      }
+    });
+    
+    // 显示交互提示
+    function showHint(text) {
+      let hint = document.querySelector('.interactive-hint');
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.className = 'interactive-hint';
+        document.body.appendChild(hint);
+      }
+      hint.textContent = text;
+      hint.style.display = 'block';
+      
+      // 3秒后自动隐藏
+      setTimeout(() => {
+        hint.style.display = 'none';
+      }, 3000);
+    }
+    
+    function hideHint() {
+      const hint = document.querySelector('.interactive-hint');
+      if (hint) hint.style.display = 'none';
+    }
+    
+    // 初始提示
+    setTimeout(() => {
+      showHint('💡 悬停或点击组件查看详细信息');
+    }, 1000);
+  });
+  
+  // 高亮相关组件
+  function highlightRelated(componentId) {
+    // 这里可以添加组件关联高亮逻辑
+    console.log('高亮组件:', componentId);
+  }
+</script>
+</head>
+<body>
+<div class="interactive-hint"></div>
+<div class="title">增程式电动汽车（EREV）详细结构图</div>
+<div class="subtitle">Extended Range Electric Vehicle — System Architecture Overview</div>
+<div style="text-align:center;margin-bottom:18px;"><span style="background:#334155;color:#60a5fa;padding:6px 16px;border-radius:20px;font-size:13px;">💡 鼠标悬停或点击每个部件卡片，查看详细信息</span></div>
+
+<div class="diagram">
+
+  <!-- 动力总成 -->
+  <div class="section c-power">
+    <div class="section-title">⚡ 动力总成（核心驱动）</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🔋 动力电池组</div>
+        <div class="comp-sub">高压能量源</div>
+        <div class="comp-detail">三元锂/磷酸铁锂电池，30~50kWh，纯电续航150~250km，CTP/CTB结构融入底盘</div>
+        <div class="comp-tags"><span class="comp-tag">400V/800V</span><span class="comp-tag">液冷</span><span class="comp-tag">主动均衡</span></div>
+        <div class="comp-detail-full">🔋 核心参数：电芯类型三元锂(NCM)或磷酸铁锂(LFP)，单体电压3.2~3.7V；成组方式CTP(Cell to Pack)或CTB(Cell to Body)；循环寿命≥1500次(80%SOH)；充电倍率支持2C快充(30min 30%→80%)；安全措施：气凝胶隔热+防爆阀+熔断器+液冷散热</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔧 驱动电机</div>
+        <div class="comp-sub">永磁同步电机（主流）</div>
+        <div class="comp-detail">150~300kW / 300~600N·m，后驱单电机或前后双电机四驱，含旋变传感器+温度传感器</div>
+        <div class="comp-tags"><span class="comp-tag">油冷</span><span class="comp-tag">扁线工艺</span><span class="comp-tag">SiC逆变器</span></div>
+        <div class="comp-detail-full">🔧 技术要点：扁线(Hairpin)定子绕组槽满率>70%，铜耗降低15%；油冷方案转子喷淋+定子淋油，持续功率提升20%；SiC MOSFET逆变器开关频率>10kHz，开关损耗比IGBT低70%；最高转速16000~21000rpm；含旋变(角度反馈)和PT100(温度监控)</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">⛽ 增程发动机</div>
+        <div class="comp-sub">1.2L~1.5L 专用发动机（不直驱）</div>
+        <div class="comp-detail">阿特金森循环，热效率40%+，恒定转速区间运行，无复杂变速箱，燃油直喷+增压中冷</div>
+        <div class="comp-tags"><span class="comp-tag">阿特金森</span><span class="comp-tag">高效区运行</span></div>
+        <div class="comp-detail-full">⛽ 设计特点：专为发电优化，取消变速箱直连发电机；工作转速锁定在1500~2500rpm最佳BSFC区间；膨胀比>13:1(阿特金森)，压缩比几何比小实现膨胀>压缩；NVH措施：液压悬置+静音正时链+进气谐振；保养周期10000km/年，机油量约3.5L</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">⚡ 增程发电机</div>
+        <div class="comp-sub">永磁同步发电机</div>
+        <div class="comp-detail">60~100kW发电功率，发动机直连，将机械能→电能，含整流稳压电路</div>
+        <div class="comp-tags"><span class="comp-tag">高功率密度</span><span class="comp-tag">液冷</span></div>
+        <div class="comp-detail-full">⚡ 关键指标：额定功率60~100kW，峰值可达120kW(短时10s)；发电效率MAP最高≥95%；与发动机同轴连接或通过减速齿轮；整流电路含三相全桥+DC-DC稳压，输出电压400/800V母线；含转子位置传感器用于矢量控制</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">⚙️ 减速器（单速/两速）</div>
+        <div class="comp-sub">固定速比减速</div>
+        <div class="comp-detail">降速增扭，传递电机动力至半轴，含差速器，速比7~12:1，无换挡机构</div>
+        <div class="comp-tags"><span class="comp-tag">行星齿轮</span><span class="comp-tag">低噪</span></div>
+        <div class="comp-detail-full">⚙️ 结构说明：单速方案行星齿轮+开放式差速器，速比9~12:1；两速方案增加换挡执行器(同步器/爪齿)，低速大扭矩/高速低油耗切换；传递效率≥97%；噪声<65dB(A)@3000rpm；含油封+轴承+壳体铸铝减重</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 能源管理 -->
+  <div class="section c-energy">
+    <div class="section-title">🔋 能源管理系统</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🖥️ 整车控制器（VCU）</div>
+        <div class="comp-sub">整车"大脑"</div>
+        <div class="comp-detail">协调电池/电机/增程器/热管理，执行能量管理策略，决定纯电/混动/增程模式切换</div>
+        <div class="comp-tags"><span class="comp-tag">双冗余</span><span class="comp-tag">ASIL-D</span></div>
+        <div class="comp-detail-full">🖥️ 架构详情：主频≥200MHz的32位MCU（Infineon AURIX/NXP S32G），双核冗余+Watchdog；输入信号：加速踏板/制动踏板/挡位/车速/电池SOC/发动机状态等50+路；输出控制：电机扭矩请求/增程器启停/热管理策略/模式切换；通信协议CAN-FD(5Mbps)+以太网(100Mbps)；刷新周期10ms</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">📊 电池管理系统（BMS）</div>
+        <div class="comp-sub">三级架构：CSC→BCMU→整车</div>
+        <div class="comp-detail">实时监测SOC/SOH/温度/绝缘，电芯级均衡，过充过放保护，热失控预警</div>
+        <div class="comp-tags"><span class="comp-tag">主动+被动均衡</span><span class="comp-tag">绝缘监测</span></div>
+        <div class="comp-detail-full">📊 技术架构：CSC(从板)每16~24节电芯一块，采样精度±2mV/±0.5℃，均衡电流主动200mA/被动50mA；BCMU(主控)汇总96~192节电芯数据，SOC算法采用EKF+安时积分，误差≤3%；SOH通过容量衰减+内阻增长评估；安全保护：单体过压3.65V/过放2.5V，温差>5℃降功率，触发≥45℃热失控预警</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🎛️ 电机控制器（MCU/PEU）</div>
+        <div class="comp-sub">功率电子单元</div>
+        <div class="comp-detail">DC→AC逆变驱动电机，含IGBT/SiC功率模块，FOC矢量控制，发电整流功能</div>
+        <div class="comp-tags"><span class="comp-tag">SiC模块</span><span class="comp-tag">效率>98%</span></div>
+        <div class="comp-detail-full">🎛️ 核心器件：SiC MOSFET三相全桥(6管)，耐压1200V，导通电阻<10mΩ；直流母线电容薄膜电容+电解电容组合，纹波<5%；栅极驱动隔离变压器+有源米勒钳位；FOC控制环路电流环带宽>1kHz，速度环>200Hz；含发电模式(制动回馈)主动整流，回馈效率≥92%</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">📡 增程器控制器（RECU）</div>
+        <div class="comp-sub">增程策略执行</div>
+        <div class="comp-detail">控制发动机启停时机、发电功率，智能调度：电量低→发电，急加速→功率补偿</div>
+        <div class="comp-tags"><span class="comp-tag">NEDC优化</span><span class="comp-tag">NVH控制</span></div>
+        <div class="comp-detail-full">📡 策略逻辑：SOC阈值策略——SOC>30%纯电不启动，SOC 20~30%智能发电维持，SOC<20%全功率发电；工况预测——导航+路况预判，下坡/拥堵提前发电；NVH优化——发动机启停时机避开低速蠕行，发电功率平滑过渡避免顿挫；与VCU通过CAN通信，响应延迟<50ms</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔌 高压配电盒（PDU）</div>
+        <div class="comp-sub">高压电力分配</div>
+        <div class="comp-detail">分配高压电至电机/OBC/空调/PTC，含高压继电器、熔断器、预充电路</div>
+        <div class="comp-tags"><span class="comp-tag">多路输出</span><span class="comp-tag">预充保护</span></div>
+        <div class="comp-detail-full">🔌 电气参数：额定电压400V/800V，最大持续电流300~500A；主接触器(含灭弧)2组(正负极)，预充电阻+预充继电器；输出回路：驱动电机/OBC/空调压缩机/PTC加热器各独立熔断器(250A/160A/30A)；绝缘监测实时检测正负对地电阻>500Ω/V；含碰撞断电信号输入(30ms内断开主接触器)</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">📐 DC-DC转换器</div>
+        <div class="comp-sub">高压→低压</div>
+        <div class="comp-detail">将400/800V直流转换为12V，给ECU、灯光、娱乐系统等低压设备供电，3~6kW</div>
+        <div class="comp-tags"><span class="comp-tag">双向可选</span><span class="comp-tag">效率>95%</span></div>
+        <div class="comp-detail-full">📐 工作原理：隔离型全桥LLC谐振变换器，变压器隔离高压侧与12V侧；输入400~800V，输出12.8V(标称12V系统)，功率3~6kW(持续)；效率曲线：50%负载≥95%，满载≥93%；保护功能：过压/欠压/过流/过温/短路；双向版本支持12V→高压(应急启动/低压补电)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 热管理 -->
+  <div class="section c-thermal">
+    <div class="section-title">🌡️ 热管理系统</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🔄 电池热管理回路</div>
+        <div class="comp-detail">液冷板+电子水泵+PTC加热/Chiller冷却，维持电池20~35℃最佳工作温度</div>
+        <div class="comp-tags"><span class="comp-tag">液冷</span><span class="comp-tag">PTC预热</span></div>
+        <div class="comp-detail-full">🔄 回路详情：液冷板贴合电芯底部(蛇形流道/口琴管)，流量8~15L/min；冷却液50%乙二醇水溶液；Chiller(制冷剂-冷却液换热器)接入空调回路实现电池主动冷却；PTC加热器2~3kW冬季预热电池至5℃以上才允许快充；电子水泵无级调速，功耗80~150W；温差控制≤5℃(单体间)</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🧊 电机/电控冷却回路</div>
+        <div class="comp-detail">水冷散热器+风扇+电子水泵，冷却电机定子/转子、逆变器功率模块</div>
+        <div class="comp-tags"><span class="comp-tag">独立回路</span></div>
+        <div class="comp-detail-full">🧊 散热方案：电机油冷回路(喷淋转子+淋油定子)与电控水冷回路通过板式换热器耦合；电机出水温度<85℃，电控芯片结温<150℃；低速低负荷时风扇停转降低功耗；水冷散热器铝制平行流结构，散热面积≥3m²；冷却液流量10~20L/min，水泵功率120W</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔥 发动机冷却回路</div>
+        <div class="comp-detail">传统散热器+节温器+水泵，双循环（大小循环），电子风扇调速</div>
+        <div class="comp-tags"><span class="comp-tag">双循环</span></div>
+        <div class="comp-detail-full">🔥 双循环系统：小循环(冷机阶段<80℃)冷却液不经散热器，快速暖机降低油耗和排放；大循环(>80℃)节温器全开，冷却液经散热器+风扇散热；电子水泵按需调速(30~100%)，最大功率300W；散热器铝制管带式，散热面积≥5m²；冷却液容量约5L</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">❄️ 座舱空调系统</div>
+        <div class="comp-detail">热泵空调（R134a/R1234yf）+ PTC辅助，制热COP>2，含膨胀阀+冷凝器+蒸发器</div>
+        <div class="comp-tags"><span class="comp-tag">热泵</span><span class="comp-tag">集成式</span></div>
+        <div class="comp-detail-full">❄️ 系统组成：电动压缩机(8~12kW制冷量) + 膨胀阀(电子/热力) + 冷凝器 + 蒸发器 + PTC(2~4kW辅助制热)；热泵模式从环境/三电余热取热，COP 2~3(PTC仅COP≈1)；制冷剂R1234yf低GWP环保型；集成式冷媒冷却回路(ICAS)将电池Chiller+电控散热器+座舱蒸发器串联，共用压缩机</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔀 热管理集成模块（集成阀）</div>
+        <div class="comp-detail">多通阀（8通/10通）实现各回路热量互通，余热回收（电机/电池/发动机废热→座舱），热管理控制器（TMCU）</div>
+        <div class="comp-tags"><span class="comp-tag">余热回收</span><span class="comp-tag">能量效率优化</span></div>
+        <div class="comp-detail-full">🔀 集成方案：8通阀或10通旋转阀控制冷却液流向，实现电池/电机/电控/发动机/座舱5个回路自由组合串联或并联；余热回收场景——电机废热→电池加热(冬季)、电控废热→座舱制热；TMCU独立控制器(ASIL-B)基于温度传感器(10+路)执行策略；集成后减少独立部件数量30%+，管路缩短40%+，整车主机热效率提升3~5%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底盘 -->
+  <div class="section c-chassis">
+    <div class="section-title">🛞 底盘系统</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🔧 前悬架</div>
+        <div class="comp-detail">麦弗逊式（主流）/双叉臂（高端），含弹簧+减振器+稳定杆+转向节</div>
+        <div class="comp-tags"><span class="comp-tag">铝合金控制臂</span></div>
+        <div class="comp-detail-full">🔧 结构分析：麦弗逊式结构简单(下摆臂+减振支柱+转向节)，重量轻成本低，占前舱空间小，缺点侧向刚度一般；双叉臂式上下双A臂+弹簧独立安装，侧向刚度提升40%，轮胎接地角更稳定，适合高性能车型；铝合金控制臂减重30%vs铸铁；稳定杆空心设计(直径18~22mm)降低簧下质量</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔧 后悬架</div>
+        <div class="comp-detail">多连杆式（4连杆/5连杆），H臂或梯形臂，含空气弹簧+CDC可变减振（高端）</div>
+        <div class="comp-tags"><span class="comp-tag">多连杆</span><span class="comp-tag">空悬可选</span></div>
+        <div class="comp-detail-full">🔧 多连杆优势：4/5连杆独立控制纵向(加速制动)和侧向(转弯)受力，提高轮胎抓地力和乘坐舒适性；H臂(H形下控制臂)兼顾侧向刚度和纵向柔度；空气弹簧(威伯科/大陆)可实现车身高度调节±40mm，高速自动降低减少风阻；CDC连续可变减振器(阻尼力16级调节)，响应时间<10ms</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🛑 制动系统</div>
+        <div class="comp-detail">iBooster（博世/伯特利）电助力+液压制动，CRBS协调再生制动，IPB集成制动</div>
+        <div class="comp-tags"><span class="comp-tag">CRBS</span><span class="comp-tag">能量回收</span><span class="comp-tag">One-Box</span></div>
+        <div class="comp-detail-full">🛑 技术路线：Two-Box方案——iBooster(电助力)+ESP(ESC)，解耦设计，制动回收与液压制动协调由VCU/CBS完成；One-Box方案(博世IPB/伯特利WCBS)——集成电助力+ESC+CRBS于一体，体积更小重量更轻；CRBS策略：轻踩优先电制动(最大回收≤0.3g)，紧急时液压补足；100-0km/h制动距离≤36m</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🎯 转向系统</div>
+        <div class="comp-detail">EPS电动助力转向，含转向柱+万向节+拉杆+转向机，可变齿比</div>
+        <div class="comp-tags"><span class="comp-tag">EPS</span></div>
+        <div class="comp-detail-full">🎯 EPS方案：管柱式CEPS(电机在驾驶舱)成本低，结构简单；小齿轮式PEPS(电机在转向机)助力更大；双小齿轮式DP-EPS两电机冗余更安全；助力特性MAP根据车速/扭矩/角速度调节，低速轻盈(≤3Nm手力)高速沉稳(≥8Nm手力)；可变齿比转向机齿条密度不等距，低速大转向角比提升灵活性</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔧 车轮与轮胎</div>
+        <div class="comp-detail">轮毂+轮胎（低滚阻），19~21寸，胎压监测（TPMS），半轴连接驱动桥</div>
+        <div class="comp-tags"><span class="comp-tag">低滚阻胎</span><span class="comp-tag">TPMS</span></div>
+        <div class="comp-detail-full">🔧 选型要点：轮毂19/20/21寸锻造铝合金，重量8~11kg/只；轮胎选用EV专用低滚阻胎(滚阻系数<8.0‰)，花纹优化降噪(静音棉填充)；胎压标准2.5~2.8bar，TPMS实时监测+报警(±0.1bar精度)；半轴(等速万向节)传递扭矩至车轮，花键连接减速器差速器端</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 车身 -->
+  <div class="section c-body">
+    <div class="section-title">🏗️ 车身与燃油系统</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🛡️ 车身骨架</div>
+        <div class="comp-detail">高强度钢（热成型钢A柱B柱）+铝合金四门两盖，电池包嵌入底盘成为结构件（CTB），车身扭转刚度>30000N·m/deg</div>
+        <div class="comp-tags"><span class="comp-tag">CTB/CTC</span><span class="comp-tag">轻量化</span></div>
+        <div class="comp-detail-full">🛡️ 材料分布：A/B柱+门槛梁热成型钢(1500MPa+)，车顶横梁/纵梁高强钢(600~800MPa)；四门两盖/防撞梁铝合金(6061/6082)，减重30~40%；CTB结构电池上壳体与车身地板一体化，取消传统电池包外壳，降低整车重心15mm；扭转刚度>30000N·m/deg(燃油车普遍<25000)，提升操控和NVH</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">⛽ 燃油系统</div>
+        <div class="comp-detail">油箱（40~60L）+电动燃油泵+油位传感器+碳罐电磁阀+油管路+加油口</div>
+        <div class="comp-tags"><span class="comp-tag">小油箱</span><span class="comp-tag">EVAP</span></div>
+        <div class="comp-detail-full">⛽ 系统特点：塑料油箱(HDPE)容积40~60L(燃油车通常60~80L)，续航贡献400~800km；电动燃油泵流量80~120L/h，含油压调节器；油位传感器(电阻式/超声波式)精度±1%；EVAP碳罐吸附加油和行驶挥发油气，电磁阀控制脱附时机(发动机运行时)；加油口带防盗盖+无盖设计可选</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🔋 充电系统</div>
+        <div class="comp-detail">OBC车载充电机（6.6~7kW慢充）+ DC快充口（60~120kW），CCS2/GB/T标准</div>
+        <div class="comp-tags"><span class="comp-tag">AC慢充</span><span class="comp-tag">DC快充</span></div>
+        <div class="comp-detail-full">🔋 充电规格：OBC(车载充电机)AC 220V单相6.6~7kW或三相11~22kW，PFC功率因数校正≥0.99，效率≥94%；DC快充60~120kW(800V平台可达250kW)，30min 30%→80%；充电接口GB/T(国标)或CCS2(欧标)，含CP/CC信号针+通信CAN/PLC；充电枪电子锁止+温度传感器(>85℃降功率)，插枪自动识别</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 智能系统 -->
+  <div class="section c-cabin">
+    <div class="section-title">🧠 智能座舱与驾驶</div>
+    <div class="components">
+      <div class="comp">
+        <div class="comp-name">🖥️ 智能座舱域控</div>
+        <div class="comp-sub">高通8155/8295芯片</div>
+        <div class="comp-detail">中控大屏+仪表+HUD+后排屏，语音助手+5G+OTA，多屏联动，AR导航</div>
+        <div class="comp-tags"><span class="comp-tag">8155/8295</span><span class="comp-tag">5G</span><span class="comp-tag">OTA</span></div>
+        <div class="comp-detail-full">🖥️ 硬件配置：高通8155(7nm)或8295(5nm)芯片，CPU 8核Kryo，GPU Adreno 660/730，NPU 30TOPS；屏幕配置：中控15.6寸OLED 2.5K+仪表12.3寸LCD+HUD AR实景导航；操作系统：Android Automotive或Linux+QNX双系统；功能：四音区语音识别、人脸识别、手势控制、5G-V2X车联网、FOTA全车升级</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">🤖 智能驾驶域控</div>
+        <div class="comp-sub">Orin-X/地平线J5芯片</div>
+        <div class="comp-detail">L2+级ADAS，含感知→决策→执行全链路，支持高速NOA、城市NGP</div>
+        <div class="comp-tags"><span class="comp-tag">L2+</span><span class="comp-tag">NOA</span><span class="comp-tag">NGP</span></div>
+        <div class="comp-detail-full">🤖 计算平台：NVIDIA Orin-X(254TOPS)或地平线征程J5(128TOPS)；功能等级：L2+高级辅助驾驶，支持高速领航辅助(NOA)、城市导航辅助(NGP)、记忆泊车；算法架构：BEV+Transformer感知模型，占用网络预测动态障碍物；控制执行：线控转向+线控制动冗余设计，响应延迟<100ms</div>
+      </div>
+      <div class="comp">
+        <div class="comp-name">📷 传感器套件</div>
+        <div class="comp-sub">多模态融合感知</div>
+        <div class="comp-detail">前视摄像头×1 + 环视×4 + 侧视×2，毫米波雷达×3~5，超声波雷达×12，激光雷达×1（可选）</div>
+        <div class="comp-tags"><span class="comp-tag">激光雷达</span><span class="comp-tag">12超声波</span><span class="comp-tag">5毫米波</span></div>
+        <div class="comp-detail-full">📷 传感器配置：前视800万像素广角摄像头(120°FOV) + 4颗环视200万像素鱼眼摄像头 + 2颗侧视摄像头；毫米波雷达：1前向长距(200m)+4角雷达(80m)；超声波雷达：12颗(前6后6)；激光雷达(选装)：禾赛AT128或速腾聚创M1，128线，探测距离200m@10%反射率；融合算法：前融合+后融合混合架构，目标跟踪ID稳定，误检率<0.1%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 能量流向 -->
+  <div class="section c-flow">
+    <div class="section-title">🔄 能量流向</div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="color:#94a3b8;font-size:12px;min-width:80px;text-align:right;">燃油路径</span>
+        <div class="flow-box">
+          <div class="flow-node" style="border:2px solid #dc2626;">⛽ 油箱</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #dc2626;">🔥 增程发动机</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #dc2626;">⚡ 增程发电机</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔋 电池</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔧 驱动电机</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #d97706;">🛞 车轮</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="color:#94a3b8;font-size:12px;min-width:80px;text-align:right;">纯电路径</span>
+        <div class="flow-box">
+          <div class="flow-node" style="border:2px solid #2563eb;">🔌 充电口</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔋 电池</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔧 驱动电机</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #d97706;">🛞 车轮</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="color:#94a3b8;font-size:12px;min-width:80px;text-align:right;">能量回收</span>
+        <div class="flow-box">
+          <div class="flow-node" style="border:2px solid #d97706;">🛞 车轮</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔧 电机(发电)</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border:2px solid #2563eb;">🔋 电池</div>
+          <span class="flow-note" style="margin-left:8px;">制动/滑行时回收能量，效率约70%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#dc2626;"></div>动力总成</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#2563eb;"></div>能源管理</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#059669;"></div>热管理</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#d97706;"></div>底盘系统</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7c3aed;"></div>车身结构</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e11d48;"></div>智能系统</div>
+</div>
+
+</body>
+</html>
